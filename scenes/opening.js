@@ -53,11 +53,17 @@
     var k = G ? G.S / G.dpr : 3, hud = Math.ceil(66 / k) + 4;
     var tall = H > W * 1.15;
     var cw, ch;
+    var bh = 24, bw = Math.min(130, W - 24), side = false, top, lx;
     if (tall) { cw = Math.min(W - 16, 220); ch = Math.min(Math.round(cw * 1.45), H - hud - 70); }
-    else { cw = Math.min(W - 20, 300); ch = Math.min(Math.round(cw * 0.66), H - hud - 56); cw = Math.min(cw, Math.round(ch / 0.62)); }
-    var bh = 24, total = ch + 12 + bh;
-    var top = Math.max(hud, Math.round((H - total) / 2));
-    return { w: cw, h: ch, x: Math.round((W - cw) / 2), y: top, tall: tall, bh: bh, bw: Math.min(130, W - 24) };
+    else {
+      cw = Math.min(W - 20, 300); ch = Math.min(Math.round(cw * 0.66), H - hud - 56); cw = Math.min(cw, Math.round(ch / 0.62));
+      // wide but short window: the card would be too small to hold the writing, so put the button beside it instead
+      var bwS = 84, cwS = Math.min(300, W - bwS - 26, Math.round((H - hud - 10) / 0.62));
+      if (cw < 190 && cwS >= 190) { side = true; bw = bwS; cw = cwS; ch = Math.min(H - hud - 10, Math.round(cw * 0.62)); }
+    }
+    if (side) { top = Math.max(hud, Math.round((H - ch) / 2)); lx = Math.round((W - cw - bw - 14) / 2); }
+    else { var total = ch + 12 + bh; top = Math.max(hud, Math.round((H - total) / 2)); lx = Math.round((W - cw) / 2); }
+    return { w: cw, h: ch, x: lx, y: top, tall: tall, bh: bh, bw: bw, side: side };
   }
 
   /* ---------- the front: a pixel-art night skyline ---------- */
@@ -118,19 +124,24 @@
       msgX = pad; msgY = pad + 2; msgW = dx - pad - 7; msgH = h - msgY - pad - 12;
       addrX = dx + 8; addrW = w - addrX - pad; addrY = pad + stampH + 18;
       stamp(g, w - pad - stampW, pad, stampW, stampH);
-      postmark(g, w - pad - stampW - 24, pad + 17);
+      postmark(g, Math.max(dx + 21, w - pad - stampW - 20), pad + 17);
     } else {
       stamp(g, w - pad - stampW, pad, stampW, stampH);
       postmark(g, w - pad - stampW - 24, pad + 17);
       msgX = pad; msgY = pad + stampH + 10; msgW = w - pad * 2; msgH = h - msgY - 62;
       addrX = pad; addrW = w - pad * 2; addrY = h - 52;
     }
-    // message, wrapped and fitted
-    var sc = 1, lh = 7, wl = wrap(msgLines, msgW, sc);
-    while (wl.length && !wl[wl.length - 1]) wl.pop();
-    if (wl.length * lh > msgH - 12) lh = 6;
-    wl.forEach(function (ln, k) { if (ln) px.text(g, ln, msgX, msgY + k * lh, ink, sc); });
-    px.text(g, T().signature, msgX + msgW, msgY + msgH - 6, '#8D354A', 1, { align: 'right' });
+    // message: wrapped, then compacted step by step until the text AND the signature fit inside the card
+    var sc = 1, sig = T().signature, modes = [[7, 7], [7, 4], [6, 3], [6, 2]], wl, lh, gap, need, mi;
+    wl = wrap(msgLines, msgW, sc); while (wl.length && !wl[wl.length - 1]) wl.pop();
+    for (mi = 0; mi < modes.length; mi++) {
+      lh = modes[mi][0]; gap = modes[mi][1];
+      need = wl.reduce(function (a, ln) { return a + (ln ? lh : gap); }, 0) + 4 + 7;
+      if (need <= msgH + 8) break;
+    }
+    var yy = msgY;
+    wl.forEach(function (ln) { if (ln) { px.text(g, ln, msgX, yy, ink, sc); yy += lh; } else yy += gap; });
+    px.text(g, sig, msgX + msgW, Math.min(yy + 4, h - pad - 8), '#8D354A', 1, { align: 'right' });
     // address block
     px.text(g, T().to, addrX, addrY, '#8D354A', 1);
     px.text(g, String(B().recipient || '').toUpperCase(), addrX, addrY + 9, ink, 1);
@@ -152,10 +163,11 @@
     px.text(g, T().stampWord, x + (w >> 1), y + h - 8, '#f4e8c0', 1, { align: 'center' });
   }
   function postmark(g, cx, cy) {
+    var dt = String(B().dateShort || ''), tw = px.textWidth(dt, 1), r = Math.max(15, Math.ceil(tw / 2) + 4);
     g.save(); g.globalAlpha = 0.8;
-    px.circle(g, cx, cy, 15, '#6a2a3a'); px.circle(g, cx, cy, 14, '#f1e7cf'); px.circle(g, cx, cy, 12, '#6a2a3a'); px.circle(g, cx, cy, 11, '#f1e7cf');
-    px.text(g, 'NYC', cx, cy - 7, '#6a2a3a', 1, { align: 'center' }); R(g, cx - 10, cy - 1, 20, 1, '#6a2a3a'); px.text(g, B().dateShort, cx, cy + 2, '#6a2a3a', 1, { align: 'center' });
-    for (var i = 0; i < 4; i++) R(g, cx + 16 + i * 3, cy - 6 + i * 4, 9, 1, '#6a2a3a');
+    px.circle(g, cx, cy, r, '#6a2a3a'); px.circle(g, cx, cy, r - 1, '#f1e7cf'); px.circle(g, cx, cy, r - 3, '#6a2a3a'); px.circle(g, cx, cy, r - 4, '#f1e7cf');
+    px.text(g, 'NYC', cx, cy - 7, '#6a2a3a', 1, { align: 'center' }); R(g, cx - r + 4, cy - 1, (r - 4) * 2, 1, '#6a2a3a'); px.text(g, dt, cx, cy + 2, '#6a2a3a', 1, { align: 'center' });
+    for (var i = 0; i < 4; i++) R(g, cx + r + 1 + i * 3, cy - 6 + i * 4, 9, 1, '#6a2a3a');
     g.restore();
   }
 
@@ -209,7 +221,7 @@
       else if (st.phase === 'front' || st.phase === 'back') {
         var L = cache.L || cardLayout(W, H, G);
         out.push({ id: 'postcard', label: st.flipTo ? 'FLIP BACK' : 'FLIP', aria: st.flipTo ? 'Turn the postcard over to the picture' : 'Turn the postcard over to read the invitation', hint: !st.flipTo, x: L.x, y: L.y, w: L.w, h: L.h, pad: 0, onActivate: flip });
-        if (st.phase === 'back' && st.flip > 0.95) out.push({ id: 'begin-adventure', label: T().begin, buttonLines: [T().begin], visibleButton: true, aria: 'Begin the New York adventure', x: Math.round((W - L.bw) / 2), y: Math.min(H - L.bh - 6, L.y + L.h + 12), w: L.bw, h: L.bh, pad: 0, onActivate: begin });
+        if (st.phase === 'back' && st.flip > 0.95) out.push({ id: 'begin-adventure', label: T().begin, buttonLines: [T().begin], visibleButton: true, aria: 'Begin the New York adventure', x: L.side ? L.x + L.w + 14 : Math.round((W - L.bw) / 2), y: L.side ? Math.round(L.y + L.h / 2 - L.bh / 2) : Math.min(H - L.bh - 6, L.y + L.h + 12), w: L.bw, h: L.bh, pad: 0, onActivate: begin });
       }
       return out;
     },
@@ -249,8 +261,10 @@
 
   function hint(g, W, H, t, L) {
     if (Math.floor(t * 1.5) % 2) return;
-    var s = T().tapHint, y = Math.min(H - 12, L.y + L.h + 14);
-    px.text(g, s, W / 2, y, P.goldPale, 1, { align: 'center', shadow: '#000' });
+    if (!L.side) return; // the FLIP chip under the card already says it
+    var s = T().tapHint, y = Math.min(H - 12, L.y + L.h + 14), x = W / 2;
+    if (L.side) { x = L.x + L.w + 14 + Math.round(L.bw / 2); y = Math.round(L.y + L.h / 2 - 3); }
+    px.text(g, s, x, y, P.goldPale, 1, { align: 'center', shadow: '#000' });
   }
 
   function drawTerminal(g, G, t) {
