@@ -1,8 +1,7 @@
 /* ============================================================
    audio.js — sound for a static page
-   1. Built-in ambience + sound effects are SYNTHESISED live with the
-      Web Audio API (rain, subway rumble, restaurant murmur, wind).
-      No audio files are needed and nothing copyrighted is shipped.
+   1. Sound effects are SYNTHESISED live with the Web Audio API
+      (continuous background ambience layers disabled).
    2. Music: a cue engine plays YOUR songs per scene, per cutscene and
       per event (data/music.js, editable in the Creator's Music tab),
       with crossfades. The old jukebox list in data/tracks.js still works.
@@ -47,70 +46,18 @@
       A.master = A.ctx.createGain();
       A.ambBus = A.ctx.createGain();
       A.sfxBus = A.ctx.createGain();
-      A.ambBus.gain.value = 0.9;
+      A.ambBus.gain.value = 0;
       A.sfxBus.gain.value = 0.9;
       A.ambBus.connect(A.master); A.sfxBus.connect(A.master);
       A.master.connect(A.ctx.destination);
       applyVolume();
-      // noise buffer
+      // noise buffer (kept for one-shot SFX bursts like paper, doors, and train brakes)
       var len = A.ctx.sampleRate * 2, buf = A.ctx.createBuffer(1, len, A.ctx.sampleRate), d = buf.getChannelData(0);
       var last = 0;
       for (var i = 0; i < len; i++) { var w = Math.random() * 2 - 1; last = (last + 0.02 * w) / 1.02; d[i] = (w * 0.5 + last * 3.2) * 0.6; }
       A.noiseBuf = buf;
-      buildLayers();
     } catch (e) { A.ctx = null; }
     return A.ctx;
-  }
-
-  function noiseSrc() {
-    var s = A.ctx.createBufferSource(); s.buffer = A.noiseBuf; s.loop = true;
-    s.loopStart = Math.random(); s.start(0, Math.random() * 1.5); return s;
-  }
-
-  function buildLayers() {
-    var c = A.ctx, L = A.layers;
-    function layer(name, nodes) { var g = c.createGain(); g.gain.value = 0; nodes.out.connect(g); g.connect(A.ambBus); L[name] = g; }
-    // rain: hiss band
-    (function () {
-      var n = noiseSrc(), hp = c.createBiquadFilter(), lp = c.createBiquadFilter();
-      hp.type = 'highpass'; hp.frequency.value = 900; lp.type = 'lowpass'; lp.frequency.value = 7000;
-      n.connect(hp); hp.connect(lp); layer('rain', { out: lp });
-    })();
-    // distant rumble (subway, city)
-    (function () {
-      var n = noiseSrc(), lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 130;
-      n.connect(lp); layer('rumble', { out: lp });
-    })();
-    // fluorescent hum
-    (function () {
-      var o1 = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain();
-      o1.frequency.value = 120; o2.frequency.value = 240; o1.type = 'sine'; o2.type = 'triangle';
-      g.gain.value = 0.25; o1.connect(g); o2.connect(g); o1.start(); o2.start(); layer('hum', { out: g });
-    })();
-    // wind
-    (function () {
-      var n = noiseSrc(), bp = c.createBiquadFilter(), lfo = c.createOscillator(), lg = c.createGain();
-      bp.type = 'bandpass'; bp.frequency.value = 450; bp.Q.value = 0.6;
-      lfo.frequency.value = 0.12; lg.gain.value = 180; lfo.connect(lg); lg.connect(bp.frequency); lfo.start();
-      n.connect(bp); layer('wind', { out: bp });
-    })();
-    // restaurant murmur
-    (function () {
-      var n = noiseSrc(), bp = c.createBiquadFilter(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();
-      bp.type = 'bandpass'; bp.frequency.value = 520; bp.Q.value = 1.4;
-      g.gain.value = 0.7; lfo.frequency.value = 0.33; lg.gain.value = 0.3; lfo.connect(lg); lg.connect(g.gain); lfo.start();
-      n.connect(bp); bp.connect(g); layer('murmur', { out: g });
-    })();
-    // warm room tone
-    (function () {
-      var n = noiseSrc(), lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 320;
-      n.connect(lp); layer('room', { out: lp });
-    })();
-    // sparkly snow shimmer (very soft high band)
-    (function () {
-      var n = noiseSrc(), bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 5200; bp.Q.value = 3;
-      n.connect(bp); layer('shimmer', { out: bp });
-    })();
   }
 
   function applyVolume() {
@@ -125,35 +72,13 @@
     el.volume = st.muted ? 0 : Math.max(0, Math.min(1, st.volume * 0.85 * (el._g == null ? 1 : el._g) * (el._fade == null ? 1 : el._fade)));
   }
 
-  /* ---------- ambience ---------- */
-  var AMB = {
-    opening: { shimmer: 0.02, wind: 0.05 },
-    station: { wind: 0.14, shimmer: 0.02, hum: 0.03 },
-    cine: { wind: 0.1, shimmer: 0.02 },
-    subway:  { rumble: 0.55, hum: 0.05, murmur: 0.06 },
-    street:  { rain: 0.5, rumble: 0.14, wind: 0.06 },
-    florist: { rain: 0.1, room: 0.22 },
-    sushi:   { murmur: 0.2, room: 0.12, rain: 0.05 },
-    christmas: { wind: 0.12, murmur: 0.05, shimmer: 0.015 },
-    rooftop: { wind: 0.16, shimmer: 0.015, rumble: 0.05 },
-    none: {}
-  };
+  /* ---------- scene audio ---------- */
   A.setScene = function (id) {
     // a cutscene is the 'cine' scene; its music key is cine.<name>
     var mkey = id;
     if (DNY.Game && DNY.Game.curId === 'cine' && DNY.Cine && DNY.Cine.cur) mkey = 'cine.' + DNY.Cine.cur.name;
-    var ambId = id === 'cine' ? 'cine' : id;
-    if (id === 'opening' && DNY.Game && DNY.Game.curId === 'cine') ambId = 'cine';
     A.sceneId = id; A.musicKey = mkey; A.stage = null; A._preview = null;
     var ms = specFor(mkey); if (ms) A._base = ms;
-    if (!A.ctx) { A.refreshMusic(); return; }
-    var spec = AMB[ambId] || AMB.none, t = A.ctx.currentTime;
-    var on = A.settings && A.settings.ambience !== false;
-    Object.keys(A.layers).forEach(function (k) {
-      var target = on && spec[k] ? spec[k] : 0;
-      A.layers[k].gain.cancelScheduledValues(t);
-      A.layers[k].gain.setTargetAtTime(target, t, 0.8);
-    });
     A.refreshMusic();
     clearInterval(A._clinkTimer);
     if (id === 'sushi') A._clinkTimer = setInterval(function () { if (Math.random() < 0.6) A.sfx('clink'); }, 2600);
