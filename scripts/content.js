@@ -19,6 +19,25 @@
     });
     return dst;
   }
+
+  function normalizeMemories(list) {
+    if (!Array.isArray(list)) return;
+    list.forEach(function (m, i) {
+      if (!m || typeof m !== 'object') return;
+      if (!m.id) m.id = 'memory-' + (i + 1);
+      if (Array.isArray(m.images) && m.images.length) {
+        m.images = m.images.filter(Boolean);
+        m.image = m.images[0] || '';
+      } else if (m.image) {
+        m.images = [m.image];
+      } else {
+        m.images = [];
+        m.image = '';
+      }
+    });
+  }
+  C.normalizeMemories = normalizeMemories;
+
   /* what differs between b (edited) and a (default); undefined when equal */
   function diff(a, b) {
     if (JSON.stringify(a) === JSON.stringify(b)) return undefined;
@@ -32,6 +51,7 @@
   C.diff = diff;
 
   C.snapshot = function () {
+    normalizeMemories(DNY.data.memories);
     SECTIONS.forEach(function (s) { C.defaults[s] = clone(DNY.data[s]); });
   };
   C.apply = function (ov) {
@@ -40,9 +60,11 @@
       if (ov[s] === undefined) return;
       if (isObj(DNY.data[s]) && isObj(ov[s])) merge(DNY.data[s], ov[s]); else DNY.data[s] = clone(ov[s]);
     });
+    normalizeMemories(DNY.data.memories);
   };
   C.current = function () { var o = {}; SECTIONS.forEach(function (s) { o[s] = clone(DNY.data[s]); }); return o; };
   C.overridesFrom = function (cur) {
+    normalizeMemories(cur.memories);
     var o = {}; SECTIONS.forEach(function (s) { var d = diff(C.defaults[s], cur[s]); if (d !== undefined) o[s] = d; });
     return o;
   };
@@ -50,9 +72,12 @@
   /* image path -> usable URL (draft blobs first, cache-busted published files otherwise) */
   C.src = function (p) {
     if (!p) return p;
+    var clean = String(p).replace(/^\.?\//, '');
     if (C.blobs[p]) return C.blobs[p];
+    if (C.blobs[clean]) return C.blobs[clean];
     if (/^(data:|blob:|https?:)/.test(p)) return p;
-    return p + (DNY.contentRev ? '?v=' + DNY.contentRev : '');
+    var r = C.rev || DNY.contentRev || 0;
+    return clean + (r ? '?v=' + r : '');
   };
 
   C.init = function () {
