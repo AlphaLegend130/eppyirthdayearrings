@@ -1,5 +1,69 @@
-/* Published edits made in the Creator panel. This file is rewritten automatically
-   when you press PUBLISH. Do not edit by hand. */
+/* Published edits made in the Creator panel. Rewritten automatically on PUBLISH. */
 window.DNY = window.DNY || {};
-DNY.contentRev = 0;
-DNY.contentOverrides = {};
+DNY.contentRev = 1;
+DNY.contentOverrides = {
+ "birthday": {
+  "invitation": [
+   "Happy Birthday, my favorite person! 🎂✨🫶",
+   "",
+   "Since I couldn't fit all of New York into a gift bag, I built you a little December adventure of our own. Bundle up, turn your sound on, and explore at your own pace, there are a few surprises tucked away just for you. Ready? "
+  ],
+  "clues": {
+   "flowerSign": [
+    "flowerr timeee lets gooo 🤭"
+   ],
+   "toSushi": [
+    "yummy in my tummy 😋"
+   ],
+   "toChristmas": [
+    "To santa claus we goooo"
+   ],
+   "toRooftop": [
+    "whatever anyone might say but your on top "
+   ]
+  },
+  "sushiThird": "Hallelujah sushi ",
+  "letter": "HAPPIEST 18TH BIRTHDAY KRITHIKAAAA!! 🥳❤️ I genuinely don't think you realise how much your friendship means to me. It's crazy how we started off as besties back in 4th grade, completely lost touch, and then somehow ended up in Nishi's tuition together and became bestest friends all over again. Honestly, Nishi's would've been so much more boring without all our constant chit chats, random conversations, bullying each other for absolutely no reason, and laughing at the most stupid things ever. These are the little moments that I genuinely miss the most, and I'm so glad I got to experience them with you. Even though Nishi's ended, it makes me so happy that we've only gotten closer since then. No matter where life takes us or what new chapters we start, I really hope our friendship stays just as strong and that we stay in each other's lives for a long, long time. Tysmsmsmsm for watching all the reels I send, always replying to me, being there for me, and sticking with me through all my highs and lows, ilysmmsmsms! I hope 18 brings you so many amazing memories, opportunities, happiness, and everything you've been wishing for. You deserve all the good things life has to offer. Thank you for making life so fun, for putting up with my nonsense, and for being someone I can always have the most random conversations with. I'll always look back at those days and smile because of all the memories we've made. You're officially an adult now, though I already know we are still going to be acting like complete idiots together. Also, now that you're 18, I really hope your absolute trash taste in guys finally improves, or honestly just start going for girls at this point because I'm all for it. I'm so glad we found our way back to being besties, and I can't wait for all the random memories, endless reels, and chaos we still have ahead of us. Have the bestest day everrrr, you seriously deserve it. Love youuuu idiottt! 🫶🏻❤️"
+ },
+ "memories": [
+  {
+   "id": "newspaper",
+   "caption": "wanted and needed ",
+   "location": "",
+   "reveal": "fade",
+   "scene": "street",
+   "images": [
+    "assets/photos/newspaper-mxiz4lg90.jpg",
+    "assets/photos/newspaper.jpg"
+   ],
+   "layout": "single"
+  },
+  {
+   "id": "sushi-memory",
+   "caption": "keep eating always hehe",
+   "location": "",
+   "reveal": "polaroid",
+   "scene": "sushi",
+   "images": [
+    "assets/photos/sushi-memory-mxiz09re0.jpg",
+    "assets/photos/sushi-memory-mxiz2eye0.jpg",
+    "assets/photos/sushi.jpg"
+   ],
+   "layout": "collage"
+  },
+  {
+   "id": "present-photo",
+   "caption": "omg what a cute boquet but mine is better . hehehe",
+   "location": "",
+   "reveal": "polaroid",
+   "scene": "christmas",
+   "images": [
+    "assets/photos/present-photo-mxiz4swr1.jpg",
+    "assets/photos/present-photo-mxiz4sxk0.jpg",
+    "assets/photos/present-photo-mxiz5mhw0.jpg",
+    "assets/photos/present-photo.jpg"
+   ],
+   "layout": "photostrip"
+  }
+ ]
+};
