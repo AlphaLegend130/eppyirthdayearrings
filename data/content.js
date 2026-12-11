@@ -1,6 +1,6 @@
 /* Published edits made in the Creator panel. Rewritten automatically on PUBLISH. */
 window.DNY = window.DNY || {};
-DNY.contentRev = 5;
+DNY.contentRev = 6;
 DNY.contentOverrides = {
  "birthday": {
   "invitation": [
@@ -91,5 +91,18 @@ DNY.contentOverrides = {
    "layout": "photostrip",
    "image": "assets/photos/present-photo-mxj1csvx-1-k601.jpg"
   }
- ]
+ ],
+ "music": {
+  "opening": {
+   "file": "assets/audio/justin-bieber-stuck-with-u.mp3",
+   "silent": false,
+   "title": "justin-bieber-stuck-with-u",
+   "fade": 0.5
+  },
+  "subway": {
+   "file": "assets/audio/justin-bieber-stuck-with-u.mp3",
+   "silent": false,
+   "title": "justin-bieber-stuck-with-u"
+  }
+ }
 };
