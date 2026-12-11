@@ -29,7 +29,7 @@
   function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
   function safeEq(a, b) { if (a.length !== b.length) return false; var r = 0; for (var i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; }
 
-  /* ---------- IndexedDB for photo blobs ---------- */
+  /* ---------- IndexedDB for photo/audio blobs ---------- */
   function db() {
     return new Promise(function (res, rej) {
       var rq = indexedDB.open('dny-creator', 1);
@@ -42,6 +42,11 @@
       var t = d.transaction('img', mode), st = t.objectStore('img'), r = fn(st);
       t.oncomplete = function () { res(r && r.result); }; t.onerror = function () { rej(t.error); };
     }); });
+  }
+  function getBlob(path) {
+    if (S.files[path]) return Promise.resolve(S.files[path]);
+    if (!window.indexedDB) return Promise.resolve(null);
+    return idb('readonly', function (st) { return st.get(path); }).then(function (b) { return b || null; }, function () { return null; });
   }
 
   /* ---------- opening: lock screen ---------- */
@@ -112,6 +117,7 @@
     ensureCss(function () {
       if (S.root) close();
       if (!S.work) S.work = C.current();
+      if (C.normalizeMemories) C.normalizeMemories(S.work.memories);
       render();
     });
   }
@@ -140,7 +146,8 @@
   }
 
   function changed() {
-    S.dirty = true; C.apply({}); // keep live data in step so the game shows edits
+    S.dirty = true;
+    if (C.normalizeMemories) C.normalizeMemories(S.work.memories);
     SECT_LIVE();
     var ov = C.overridesFrom(S.work);
     lsSet(C.DRAFT, { t: Date.now(), overrides: ov }); C.hasDraft = true;
@@ -191,20 +198,31 @@
   var SCENES = ['street', 'sushi', 'christmas', 'rooftop'], REVEALS = ['polaroid', 'slide', 'fade'];
 
   function imgs(m) { return (m.images && m.images.length) ? m.images : (m.image ? [m.image] : []); }
+  function makeUniqueId(list, raw) {
+    var base = String(raw || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || ('memory-' + (list.length + 1));
+    var id = base, n = 2;
+    while (list.some(function (x) { return x && x.id === id; })) { id = base + '-' + n; n++; }
+    return id;
+  }
+  function setMemImages(m, arr) {
+    m.images = arr.slice();
+    m.image = m.images[0] || '';
+  }
+
   function tabMem(main) {
     var pane = $('section', 'cr-pane wide', main);
     $('h3', '', pane, 'Photos and memories');
-    $('p', 'cr-sub', pane, 'Each memory can hold several photos shown as a single photo, photo strip, collage or polaroid fan. Photos are resized for the web automatically.');
+    $('p', 'cr-sub', pane, 'Upload one or many photos per memory (shown as a single photo, photo strip, collage or polaroid fan). Photos are resized for the web automatically and uploaded to GitHub when you Publish.');
     var list = S.work.memories || (S.work.memories = []);
     list.forEach(function (m, i) {
       var card = $('div', 'cr-mem', pane), head = $('div', 'cr-mh', card);
-      $('b', '', head, m.id);
+      $('b', '', head, m.title || m.location || m.id);
       var del = $('button', 'cr-btn sm', head, 'REMOVE'); del.onclick = function () { if (confirm('Remove this memory?')) { list.splice(i, 1); changed(); render(); } };
       var g = $('div', 'cr-grid', card);
       sel(g, 'layout', LAYOUTS, m.layout || 'single', function (v) { m.layout = v; changed(); });
       sel(g, 'found at', SCENES.map(function (s) { return [s, s]; }), m.scene || 'rooftop', function (v) { m.scene = v; changed(); });
       sel(g, 'reveal', REVEALS.map(function (s) { return [s, s]; }), m.reveal || 'fade', function (v) { m.reveal = v; changed(); });
-      var lc = $('label', 'cr-f', g); $('span', '', lc, 'place label'); var li = $('input', 'cr-in', lc); li.value = m.location || ''; li.oninput = function () { m.location = li.value; changed(); };
+      var lc = $('label', 'cr-f', g); $('span', '', lc, 'place / title label'); var li = $('input', 'cr-in', lc); li.value = m.location || ''; li.oninput = function () { m.location = li.value; changed(); };
       var cl = $('label', 'cr-f', card); $('span', '', cl, 'caption'); var ci = $('textarea', 'cr-in', cl); ci.rows = 2; ci.value = m.caption || ''; ci.oninput = function () { m.caption = ci.value; changed(); };
       var strip = $('div', 'cr-thumbs', card), arr = imgs(m);
       arr.forEach(function (src, j) {
@@ -214,19 +232,32 @@
           var b = $('button', '', bar, a[0]); b.setAttribute('aria-label', a[1] ? 'Move photo' : 'Remove photo');
           b.onclick = function () {
             var a2 = imgs(m).slice(); if (a[1] === 0) a2.splice(j, 1); else { var k = j + a[1]; if (k < 0 || k >= a2.length) return; var tmp = a2[j]; a2[j] = a2[k]; a2[k] = tmp; }
-            m.images = a2; delete m.image; changed(); render();
+            setMemImages(m, a2); changed(); render();
           };
         });
       });
       var add = $('label', 'cr-add', strip, '+ ADD PHOTOS'), fi = $('input', '', add); fi.type = 'file'; fi.accept = 'image/*'; fi.multiple = true;
       fi.onchange = function () { addPhotos(m, fi.files); };
     });
-    var nb = $('button', 'cr-btn pri', pane, '+ NEW MEMORY');
+
+    var actions = $('div', 'cr-row', pane);
+    var upNew = $('label', 'cr-btn pri cr-pick', actions, '+ UPLOAD PHOTOS AS NEW MEMORY');
+    var upInp = $('input', '', upNew); upInp.type = 'file'; upInp.accept = 'image/*'; upInp.multiple = true; upInp.style.display = 'none';
+    upInp.onchange = function () {
+      if (!upInp.files || !upInp.files.length) return;
+      var first = upInp.files[0].name.replace(/\.[^.]+$/, '');
+      var id = makeUniqueId(list, first);
+      var m = { id: id, images: [], image: '', caption: '', location: '', reveal: 'polaroid', scene: 'rooftop', layout: upInp.files.length > 1 ? 'collage' : 'single' };
+      list.push(m);
+      addPhotos(m, upInp.files);
+    };
+
+    var nb = $('button', 'cr-btn', actions, '+ EMPTY MEMORY');
     nb.onclick = function () {
-      var id = prompt('Short name (letters and dashes), for example beach-day'); if (!id) return;
-      id = id.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, ''); if (!id) return;
-      if (list.some(function (x) { return x.id === id; })) { alert('That name exists already.'); return; }
-      list.push({ id: id, images: [], caption: '', location: '', reveal: 'polaroid', scene: 'rooftop', layout: 'single' }); changed(); render();
+      var label = prompt('Optional name or label (leave blank for automatic):') || '';
+      var id = makeUniqueId(list, label);
+      list.push({ id: id, images: [], image: '', caption: '', location: label.trim(), reveal: 'polaroid', scene: 'rooftop', layout: 'single' });
+      changed(); render();
     };
   }
   function sel(parent, name, opts, val, fn) {
@@ -243,18 +274,19 @@
         var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
         URL.revokeObjectURL(u); c.toBlob(function (b) { b ? res(b) : rej(); }, 'image/jpeg', 0.86);
       };
-      im.onerror = function () { rej(); }; im.src = u;
+      im.onerror = function () { URL.revokeObjectURL(u); rej(); }; im.src = u;
     });
   }
   function addPhotos(m, files) {
-    var arr = imgs(m).slice(), jobs = Array.prototype.slice.call(files).map(function (f, i) {
+    var arr = imgs(m).slice(), stamp = Date.now().toString(36), rand = Math.random().toString(36).slice(2, 6);
+    var jobs = Array.prototype.slice.call(files).map(function (f, i) {
       return resize(f).then(function (blob) {
-        var name = 'assets/photos/' + m.id + '-' + Date.now().toString(36) + i + '.jpg';
+        var name = 'assets/photos/' + m.id + '-' + stamp + '-' + i + '-' + rand + '.jpg';
         C.blobs[name] = URL.createObjectURL(blob); S.files[name] = blob;
-        arr.push(name); return idb('readwrite', function (st) { return st.put(blob, name); });
+        arr.push(name); return idb('readwrite', function (st) { return st.put(blob, name); }).catch(function () {});
       });
     });
-    Promise.all(jobs).then(function () { m.images = arr; delete m.image; changed(); render(); }, function () { alert('One of the files could not be read as an image.'); });
+    Promise.all(jobs).then(function () { setMemImages(m, arr); changed(); render(); }, function () { alert('One of the files could not be read as an image.'); });
   }
 
 
@@ -308,12 +340,12 @@
     return { owner: '', repo: '', branch: '' };
   }
   function contentFile() {
-    var rev = (DNY.contentRev || 0) + 1, ov = C.overridesFrom(S.work);
+    var rev = Math.max(C.rev || 0, DNY.contentRev || 0) + 1, ov = C.overridesFrom(S.work);
     return { rev: rev, text: '/* Published edits made in the Creator panel. Rewritten automatically on PUBLISH. */\nwindow.DNY = window.DNY || {};\nDNY.contentRev = ' + rev + ';\nDNY.contentOverrides = ' + JSON.stringify(ov, null, 1) + ';\n' };
   }
   function usedPhotos() {
-    var u = {}; (S.work.memories || []).forEach(function (m) { imgs(m).forEach(function (p) { u[p] = 1; }); });
-    var mu = S.work.music || {}; Object.keys(mu).forEach(function (k) { if (mu[k] && mu[k].file) u[mu[k].file] = 1; });   // songs go up with the photos
+    var u = {}; (S.work.memories || []).forEach(function (m) { imgs(m).forEach(function (p) { if (p) u[String(p).replace(/^\.?\//, '')] = 1; }); });
+    var mu = S.work.music || {}; Object.keys(mu).forEach(function (k) { if (mu[k] && mu[k].file) u[String(mu[k].file).replace(/^\.?\//, '')] = 1; });
     return Object.keys(u);
   }
   function gh(tok, repo, path, opt) {
@@ -322,8 +354,14 @@
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error((j && j.message) || ('GitHub ' + r.status)); return j; }); });
   }
   function publish(tok, repo, log) {
-    var cf = contentFile(), files = [{ path: 'data/content.js', content: b64(enc.encode(cf.text)) }], pend = [];
-    usedPhotos().forEach(function (p) { if (S.files[p]) pend.push(S.files[p].arrayBuffer().then(function (b) { files.push({ path: p, content: b64(b) }); })); });
+    var cf = contentFile(), files = [{ path: 'data/content.js', content: b64(enc.encode(cf.text)) }], pend = [], staged = [];
+    usedPhotos().forEach(function (p) {
+      pend.push(getBlob(p).then(function (blob) {
+        if (!blob) return;
+        staged.push(p);
+        return blob.arrayBuffer().then(function (b) { files.push({ path: p, content: b64(b) }); });
+      }));
+    });
     if (S.newAdmin) files.push({ path: 'data/admin.js', content: b64(enc.encode(S.newAdmin)) });
     var branch, parent, baseTree;
     return Promise.all(pend).then(function () { log('Connecting…'); return gh(tok, repo, ''); })
@@ -336,7 +374,13 @@
       .then(function (tree) { return gh(tok, repo, '/git/trees', { method: 'POST', body: { base_tree: baseTree, tree: tree } }); })
       .then(function (t) { return gh(tok, repo, '/git/commits', { method: 'POST', body: { message: 'Creator: update story content (rev ' + cf.rev + ')', tree: t.sha, parents: [parent] } }); })
       .then(function (c) { log('Saving…'); return gh(tok, repo, '/git/refs/heads/' + branch, { method: 'PATCH', body: { sha: c.sha } }); })
-      .then(function () { S.files = {}; S.newAdmin = null; DNY.contentRev = cf.rev; localStorage.removeItem(C.DRAFT); C.hasDraft = false; S.dirty = false; });
+      .then(function () {
+        S.files = {}; S.newAdmin = null; DNY.contentRev = cf.rev; C.rev = cf.rev;
+        localStorage.removeItem(C.DRAFT); C.hasDraft = false; S.dirty = false;
+        if (window.indexedDB && staged.length) {
+          idb('readwrite', function (st) { staged.forEach(function (k) { st.delete(k); }); }).catch(function () {});
+        }
+      });
   }
 
   function tabPub(main) {
@@ -403,7 +447,12 @@
   function exportZip(out) {
     var cf = contentFile(), ents = [{ path: 'data/content.js', data: enc.encode(cf.text) }], pend = [];
     if (S.newAdmin) ents.push({ path: 'data/admin.js', data: enc.encode(S.newAdmin) });
-    usedPhotos().forEach(function (p) { if (S.files[p]) pend.push(S.files[p].arrayBuffer().then(function (b) { ents.push({ path: p, data: new Uint8Array(b) }); })); });
+    usedPhotos().forEach(function (p) {
+      pend.push(getBlob(p).then(function (blob) {
+        if (!blob) return;
+        return blob.arrayBuffer().then(function (b) { ents.push({ path: p, data: new Uint8Array(b) }); });
+      }));
+    });
     Promise.all(pend).then(function () {
       var a = document.createElement('a'); a.href = URL.createObjectURL(makeZip(ents)); a.download = 'creator-update.zip'; document.body.appendChild(a); a.click(); a.remove();
       out.textContent = 'Zip downloaded. Unzip it over your repository folder (keep the paths) and commit.';
