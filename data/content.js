@@ -1,6 +1,6 @@
 /* Published edits made in the Creator panel. Rewritten automatically on PUBLISH. */
 window.DNY = window.DNY || {};
-DNY.contentRev = 7;
+DNY.contentRev = 8;
 DNY.contentOverrides = {
  "birthday": {
   "invitation": [
@@ -164,6 +164,9 @@ DNY.contentOverrides = {
    "file": "assets/audio/chaar-botal-vodka-pagalnew-com-se.mp3",
    "silent": false,
    "title": "chaar-botal-vodka-pagalnew-com-se"
+  },
+  "finale.black": {
+   "silent": true
   },
   "finale.card": {
    "file": "assets/audio/chaar-botal-vodka-pagalnew-com-se.mp3",
