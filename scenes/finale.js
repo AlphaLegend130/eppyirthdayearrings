@@ -477,6 +477,7 @@
       return out;
     },
     update: function (dt, t, G) {
+      if (st.mp !== st.phase) { st.mp = st.phase; DNY.Audio.setStage('finale.' + st.phase); }   // music cue per stage
       st.t += dt; glints.update(dt);
       if (st.phase === 'ring' && st.t >= DUR.ring) answer(G);
       else if (st.phase === 'cake') {

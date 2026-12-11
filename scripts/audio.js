@@ -3,7 +3,9 @@
    1. Built-in ambience + sound effects are SYNTHESISED live with the
       Web Audio API (rain, subway rumble, restaurant murmur, wind).
       No audio files are needed and nothing copyrighted is shipped.
-   2. The jukebox plays YOUR songs from data/tracks.js (HTMLAudio).
+   2. Music: a cue engine plays YOUR songs per scene, per cutscene and
+      per event (data/music.js, editable in the Creator's Music tab),
+      with crossfades. The old jukebox list in data/tracks.js still works.
       Missing files are skipped quietly.
    Audio starts only after the first tap / key press.
    ============================================================ */
@@ -14,8 +16,16 @@
     ctx: null, master: null, ambBus: null, sfxBus: null,
     layers: {}, started: false, noiseBuf: null,
     tracks: [], el: null, current: -1, playing: false, trackOK: {},
-    settings: null, listeners: [], sceneId: null, _clinkTimer: 0
+    settings: null, listeners: [], sceneId: null, _clinkTimer: 0,
+    stack: [], stage: null, _base: null, _els: [], _cur: null, _eventDriven: false, _preview: null, nowPlaying: ''
   };
+
+  /* every place a song can be attached. key -> label (shown in the Creator) */
+  A.SLOTS = [
+    ['Scenes', [['opening', 'Postcard desk (start)'], ['subway', 'Subway station'], ['street', 'Night street'], ['florist', 'Flower shop'], ['sushi', 'Sushi restaurant'], ['christmas', 'Christmas market'], ['rooftop', 'Rooftop'], ['finale', 'Finale (whole scene)']]],
+    ['Cutscenes', [['cine.dawn', 'Dawn, desk to station'], ['cine.ride', 'Subway ride'], ['cine.walkRain', 'Walk in the rain'], ['cine.walkLantern', 'Walk with the lanterns'], ['cine.taxi', 'Taxi ride'], ['cine.rise', 'Rising to the rooftop'], ['cine.travel', 'Short travel scene']]],
+    ['Events', [['opening.back', 'Postcard turned over (invitation)'], ['event.news', 'Street: newspaper stand'], ['event.diner', 'Street: diner window'], ['event.phone', 'Street: telephone booth'], ['event.sign', 'Street: flower shop sign'], ['event.photobooth', 'Photobooth'], ['finale.ring', 'Finale: incoming call'], ['finale.call', 'Finale: video call'], ['finale.cake', 'Finale: cake'], ['finale.ride', 'Finale: scooter ride'], ['finale.black', 'Finale: black screen'], ['finale.card', 'Finale: RIDE PLS card']]]
+  ];
 
   function emit() { A.listeners.forEach(function (f) { try { f(); } catch (e) {} }); }
   A.onChange = function (f) { A.listeners.push(f); };
@@ -24,6 +34,8 @@
     A.settings = settings;
     A.tracks = (DNY.data && DNY.data.tracks ? DNY.data.tracks : []).filter(function (t) { return t && t.file; });
     if (A.settings.track >= A.tracks.length) A.settings.track = 0;
+    A._legacy = {};
+    A.tracks.forEach(function (t) { if (t.scene && !A._legacy[t.scene]) A._legacy[t.scene] = { file: t.file, title: t.title, volume: 1 }; });
   };
 
   function ensureCtx() {
@@ -102,11 +114,15 @@
   }
 
   function applyVolume() {
-    if (!A.master) return;
     var s = A.settings || { volume: 0.7, muted: false };
     var v = s.muted ? 0 : s.volume;
-    A.master.gain.setTargetAtTime(v * v * 1.0, A.ctx.currentTime, 0.05);
-    if (A.el) A.el.volume = s.muted ? 0 : Math.min(1, s.volume * 0.85);
+    if (A.master) A.master.gain.setTargetAtTime(v * v * 1.0, A.ctx.currentTime, 0.05);
+    A._els.forEach(applyEl);
+    if (A.el && A._els.indexOf(A.el) < 0) A.el.volume = s.muted ? 0 : Math.min(1, s.volume * 0.85);
+  }
+  function applyEl(el) {
+    var st = A.settings || { volume: 0.7, muted: false };
+    el.volume = st.muted ? 0 : Math.max(0, Math.min(1, st.volume * 0.85 * (el._g == null ? 1 : el._g) * (el._fade == null ? 1 : el._fade)));
   }
 
   /* ---------- ambience ---------- */
@@ -123,23 +139,88 @@
     none: {}
   };
   A.setScene = function (id) {
-    A.sceneId = id;
-    if (!A.ctx) return;
-    var spec = AMB[id] || AMB.none, t = A.ctx.currentTime;
+    // a cutscene is the 'cine' scene; its music key is cine.<name>
+    var mkey = id;
+    if (DNY.Game && DNY.Game.curId === 'cine' && DNY.Cine && DNY.Cine.cur) mkey = 'cine.' + DNY.Cine.cur.name;
+    var ambId = id === 'cine' ? 'cine' : id;
+    if (id === 'opening' && DNY.Game && DNY.Game.curId === 'cine') ambId = 'cine';
+    A.sceneId = id; A.musicKey = mkey; A.stage = null; A._preview = null;
+    var ms = specFor(mkey); if (ms) A._base = ms;
+    if (!A.ctx) { A.refreshMusic(); return; }
+    var spec = AMB[ambId] || AMB.none, t = A.ctx.currentTime;
     var on = A.settings && A.settings.ambience !== false;
     Object.keys(A.layers).forEach(function (k) {
       var target = on && spec[k] ? spec[k] : 0;
       A.layers[k].gain.cancelScheduledValues(t);
       A.layers[k].gain.setTargetAtTime(target, t, 0.8);
     });
-    // scene-linked song
-    var idx = -1;
-    for (var i = 0; i < A.tracks.length; i++) if (A.tracks[i].scene === id) { idx = i; break; }
-    if (idx >= 0 && A.started) A.playTrack(idx, true);
+    A.refreshMusic();
     clearInterval(A._clinkTimer);
     if (id === 'sushi') A._clinkTimer = setInterval(function () { if (Math.random() < 0.6) A.sfx('clink'); }, 2600);
     if (id === 'station') A._clinkTimer = setInterval(function () { if (Math.random() < 0.25) A.sfx('announce'); }, 7000);
   };
+
+  /* ---------- music cues: scene, cutscene, event ---------- */
+  function specFor(key) {
+    var m = DNY.data && DNY.data.music && DNY.data.music[key];
+    if (m && (m.file || m.silent)) return m;
+    return (A._legacy && A._legacy[key]) || null;
+  }
+  A.hasMusicFor = function (key) { return !!specFor(key); };
+  // an event (modal, minigame) sits on top of the scene's song and hands it back when it ends
+  A.pushEvent = function (key) { A.stack.push(key); A.refreshMusic(); };
+  A.popEvent = function (key) { var i = A.stack.lastIndexOf(key); if (i >= 0) A.stack.splice(i, 1); A.refreshMusic(); };
+  // a stage is one phase inside a scene (the finale's call, cake...). Setting a new one replaces the old.
+  A.setStage = function (key) { A.stage = key || null; A.refreshMusic(); };
+  A.preview = function (spec) { A.unlock(); A._preview = spec; A.refreshMusic(); };
+  A.stopPreview = function () { A._preview = null; A.refreshMusic(); };
+
+  A.refreshMusic = function () {
+    if (!A.started) return;
+    var spec = null, ev = false, i;
+    if (A._preview) { spec = A._preview; ev = true; }
+    for (i = A.stack.length - 1; i >= 0 && !spec; i--) { spec = specFor(A.stack[i]); ev = !!spec; }
+    if (!spec && A.stage) { spec = specFor(A.stage); ev = !!spec; }
+    if (!spec) spec = A._base;
+    A._eventDriven = ev;
+    if (!spec) { if (A._cur) fadeOutAll(1.2); A._cur = null; return; }
+    playSpec(spec);
+  };
+
+  function fadeEl(el, to, secs, done) {
+    clearInterval(el._iv);
+    var from = el._fade == null ? 1 : el._fade, t0 = performance.now(), ms = Math.max(0.01, secs) * 1000;
+    el._iv = setInterval(function () {
+      var k = Math.min(1, (performance.now() - t0) / ms); el._fade = from + (to - from) * k; applyEl(el);
+      if (k >= 1) { clearInterval(el._iv); if (done) done(); }
+    }, 40);
+  }
+  function killEl(el) {
+    clearInterval(el._iv); el.onerror = null; el.onended = null; try { el.pause(); } catch (e) {}
+    var i = A._els.indexOf(el); if (i >= 0) A._els.splice(i, 1);
+  }
+  function fadeOutAll(secs) {
+    A._els.slice().forEach(function (el) { if (el._dying) return; el._dying = true; fadeEl(el, 0, secs, function () { killEl(el); if (A.el === el) { A.el = null; A.playing = false; A.nowPlaying = ''; emit(); } }); });
+  }
+  function playSpec(spec) {
+    if (spec.silent && !spec.file) { if (A._cur) fadeOutAll(spec.fade == null ? 1.2 : spec.fade); A._cur = null; return; }
+    var url = DNY.Content && DNY.Content.src ? DNY.Content.src(spec.file) : spec.file;
+    if (A._cur && A._cur.file === spec.file && A.el && !A.el._dying && !spec.restart) {
+      A.el._g = spec.volume == null ? 1 : spec.volume; applyEl(A.el); return;       // same song carries on across scenes
+    }
+    var fade = spec.fade == null ? 1.5 : spec.fade;
+    fadeOutAll(fade);
+    var el = new Audio(); el.preload = 'auto'; el.loop = spec.loop !== false;
+    el._g = spec.volume == null ? 1 : Math.max(0, Math.min(1, spec.volume)); el._fade = 0;
+    el.onerror = function () { if (A.el === el) { A.playing = false; emit(); } };
+    el.src = url; if (spec.start) { try { el.currentTime = spec.start; } catch (e) {} }
+    A._els.push(el); A.el = el; A._cur = spec; A.current = -1; A.nowPlaying = spec.title || '';
+    applyEl(el);
+    var p = el.play();
+    if (p && p.then) p.then(function () { if (A.el === el) { A.playing = true; emit(); } }, function () { if (A.el === el) { A.playing = false; emit(); } });
+    A.playing = true; fadeEl(el, 1, fade);
+    emit();
+  }
   A.setAmbienceEnabled = function (on) { A.settings.ambience = !!on; A.setScene(A.sceneId); emit(); };
 
   /* ---------- unlock on first gesture ---------- */
@@ -149,10 +230,7 @@
     var c = ensureCtx();
     if (c && c.state === 'suspended') c.resume();
     A.setScene(A.sceneId || 'opening');
-    var idx = -1;
-    for (var i = 0; i < A.tracks.length; i++) if (A.tracks[i].scene === A.sceneId) { idx = i; break; }
-    if (idx < 0 && A.tracks.length) idx = A.settings.track;
-    if (idx >= 0) A.playTrack(idx, true);
+    if (!A._cur && !A._base && A.tracks.length) A.playTrack(A.settings.track, true);   // old behaviour: no cues set, play the jukebox
     emit();
   };
 
@@ -162,24 +240,15 @@
     i = (i + A.tracks.length) % A.tracks.length;
     var t = A.tracks[i];
     if (A.current === i && A.el && !A.el.paused) return;
-    if (A.el) { try { A.el.pause(); } catch (e) {} A.el.onerror = null; A.el.onended = null; }
     A.current = i; A.settings.track = i;
-    var el = new Audio();
-    el.preload = 'auto'; el.loop = true;
-    el.volume = A.settings.muted ? 0 : Math.min(1, A.settings.volume * 0.85);
-    el.onerror = function () { A.trackOK[i] = false; A.playing = false; emit(); };
-    el.src = t.file;
-    A.el = el;
-    var p = el.play();
-    if (p && p.then) p.then(function () { A.playing = true; A.trackOK[i] = true; emit(); }, function () { A.playing = false; emit(); });
-    A.playing = true;
+    playSpec({ file: t.file, title: t.title, volume: 1, loop: true, fade: 0.6 });
+    A.current = i;
     if (DNY.Save) DNY.Save.save();
     emit();
   };
   A.nextTrack = function (d) { if (A.tracks.length) A.playTrack((A.current < 0 ? A.settings.track : A.current) + (d || 1)); };
   A.toggleMusic = function () {
-    if (!A.tracks.length) return;
-    if (!A.el) { A.playTrack(A.settings.track); return; }
+    if (!A.el) { if (A.tracks.length) A.playTrack(A.settings.track); return; }
     if (A.el.paused) { var p = A.el.play(); if (p && p.catch) p.catch(function () {}); A.playing = true; }
     else { A.el.pause(); A.playing = false; }
     emit();

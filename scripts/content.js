@@ -7,7 +7,7 @@
    ============================================================ */
 (function (DNY) {
   'use strict';
-  var SECTIONS = ['birthday', 'jokes', 'text', 'memories', 'tracks'];
+  var SECTIONS = ['birthday', 'jokes', 'text', 'memories', 'tracks', 'music'];
   var C = DNY.Content = { defaults: {}, blobs: {}, rev: 0, SECTIONS: SECTIONS, DRAFT: 'dny.draft.v1' };
 
   function clone(o) { return o === undefined ? undefined : JSON.parse(JSON.stringify(o)); }

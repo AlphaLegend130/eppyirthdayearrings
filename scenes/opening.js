@@ -227,6 +227,7 @@
     },
     update: function (dt, t, G) {
       snow.update(dt, t); glints.update(dt);
+      var mk = st.flipTo ? 'opening.back' : null; if (st.mk !== mk) { st.mk = mk; DNY.Audio.setStage(mk); }   // music cue: postcard turned over
       if (st.phase === 'type') {
         var cur = lines[st.line];
         if (!cur) { st.phase = 'hold'; st.wait = 1.4; return; }

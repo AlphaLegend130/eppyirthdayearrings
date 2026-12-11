@@ -420,6 +420,7 @@
 
   /* ---------- interactions ---------- */
   function openNews(G, h) {
+    DNY.Audio.pushEvent('event.news');
     Save.flag('street_news', true);
     DNY.Audio.sfx('paper');
     UI.modal({
@@ -435,11 +436,12 @@
         c.appendChild(cv);
         c.appendChild(UI.memoryCard('newspaper'));
       },
-      onClose: function () { G.refreshSceneHotspots(); }
+      onClose: function () { DNY.Audio.popEvent('event.news'); G.refreshSceneHotspots(); }
     });
   }
 
   function openDiner(G) {
+    DNY.Audio.pushEvent('event.diner');
     Save.flag('street_diner', true);
     var J = DNY.data.jokes;
     DNY.Audio.sfx('chime');
@@ -459,11 +461,12 @@
         var f = api.foot();
         f.appendChild(UI.btn({ icon: 'photo', label: 'PHOTOBOOTH', aria: 'Step into the photobooth', cls: 'pxbtn gold', scale: 3, onClick: function () { api.close(true); DNY.Booth.open({ onClose: function () { G.refreshSceneHotspots(); } }); } }));
       },
-      onClose: function () { G.refreshSceneHotspots(); }
+      onClose: function () { DNY.Audio.popEvent('event.diner'); G.refreshSceneHotspots(); }
     });
   }
 
   function openPhone(G) {
+    DNY.Audio.pushEvent('event.phone');
     Save.flag('street_phone', true); scene.ring = 0;
     var J = DNY.data.jokes, voice = J.phoneBoothVoiceNote, audio = null;
     DNY.Audio.sfx('pickup');
@@ -485,11 +488,12 @@
           row.appendChild(pb);
         }
       },
-      onClose: function () { if (audio) audio.pause(); G.refreshSceneHotspots(); }
+      onClose: function () { DNY.Audio.popEvent('event.phone'); if (audio) audio.pause(); G.refreshSceneHotspots(); }
     });
   }
 
   function openSign(G) {
+    DNY.Audio.pushEvent('event.sign');
     var went = false, firstTime = !Save.isUnlocked('florist');
     Save.flag('street_sign', true); Save.unlock('florist');
     var clue = DNY.data.birthday.clues.flowerSign;
@@ -504,7 +508,7 @@
         var f = api.foot();
         f.appendChild(UI.btn({ icon: 'shop', label: 'GO', aria: 'Go to the flower shop', cls: 'pxbtn primary big', scale: 4, textScale: 3, onClick: function () { went = true; api.close(true); goFlorist(G); } }));
       },
-      onClose: function () { G.refreshSceneHotspots(); if (!went && firstTime) setTimeout(function () { DNY.Nav.reveal('florist'); }, 150); }
+      onClose: function () { DNY.Audio.popEvent('event.sign'); G.refreshSceneHotspots(); if (!went && firstTime) setTimeout(function () { DNY.Nav.reveal('florist'); }, 150); }
     });
   }
 

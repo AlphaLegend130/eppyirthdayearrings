@@ -327,10 +327,11 @@
     var S = { stream: null, video: document.createElement('video'), filter: 0, raf: 0, shots: [], phase: 'live', count: 0, flash: 0, theme: 'cream', stripCanvas: null, fallback: null, t0: performance.now(), busy: false };
     S.video.setAttribute('playsinline', ''); S.video.muted = true; S.video.autoplay = true;
     live = S;
+    DNY.Audio.pushEvent('event.photobooth');
 
     function close() {
       cancelAnimationFrame(S.raf); if (S.stream) S.stream.getTracks().forEach(function (t) { t.stop(); });
-      root.remove(); live = null; if (opts.onClose) opts.onClose();
+      root.remove(); live = null; DNY.Audio.popEvent('event.photobooth'); if (opts.onClose) opts.onClose();
     }
     function el(tag, cls, parent, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.appendChild(e); return e; }
 

@@ -130,12 +130,12 @@
     o.addEventListener('pointerdown', touch); o.addEventListener('keydown', touch);
     var top = $('header', 'cr-top', o); $('b', '', top, 'CREATOR'); $('span', 'cr-tag', top, C.hasDraft || S.dirty ? 'unpublished draft' : 'in sync');
     var tabs = $('nav', 'cr-tabs', top);
-    [['text', 'Text'], ['mem', 'Photos'], ['pub', 'Publish']].forEach(function (t) {
+    [['text', 'Text'], ['mem', 'Photos'], ['music', 'Music'], ['pub', 'Publish']].forEach(function (t) {
       var b = $('button', 'cr-tab' + (S.tab === t[0] ? ' on' : ''), tabs, t[1]); b.onclick = function () { S.tab = t[0]; render(); };
     });
     var x = $('button', 'cr-btn', top, 'CLOSE'); x.onclick = function () { close(); if (S.dirty) location.reload(); };
     var main = $('main', 'cr-main', o);
-    if (S.tab === 'text') tabText(main); else if (S.tab === 'mem') tabMem(main); else tabPub(main);
+    if (S.tab === 'text') tabText(main); else if (S.tab === 'mem') tabMem(main); else if (S.tab === 'music') tabMusic(main); else tabPub(main);
     main.scrollTop = scroll;
   }
 
@@ -257,6 +257,49 @@
     Promise.all(jobs).then(function () { m.images = arr; delete m.image; changed(); render(); }, function () { alert('One of the files could not be read as an image.'); });
   }
 
+
+  /* ---------- music: a song for every scene, cutscene and event ---------- */
+  function tabMusic(main) {
+    var pane = $('section', 'cr-pane wide', main), A = DNY.Audio, mu = S.work.music || (S.work.music = {});
+    $('h3', '', pane, 'Music for each scene, cutscene and event');
+    $('p', 'cr-sub', pane, 'Pick a song file for any slot, or leave it empty. A scene with no song just keeps the previous one playing. A cutscene plays over the scene change. An event sits on top of the scene song and gives it back when it ends. The same file in two slots carries on without restarting. Keep each file under about 8 MB (mp3 or m4a, which also play on iPad). Only use music you have the right to share.');
+    A.SLOTS.forEach(function (grp) {
+      var set = $('fieldset', 'cr-set', pane); $('legend', '', set, grp[0]);
+      grp[1].forEach(function (slot) { musicRow(set, slot[0], slot[1], mu); });
+    });
+    var stop = $('button', 'cr-btn', pane, 'STOP PREVIEW'); stop.onclick = function () { A.stopPreview(); };
+  }
+  function musicRow(parent, key, labelTxt, mu) {
+    var A = DNY.Audio, m = mu[key] || (mu[key] = { file: '' }), box = $('div', 'cr-mus', parent);
+    var head = $('div', 'cr-mh', box); $('b', '', head, labelTxt);
+    var name = $('span', 'cr-musfile', head, m.silent && !m.file ? 'music stops here' : (m.file ? m.file.replace(/^.*\//, '') : 'no song'));
+    var row = $('div', 'cr-row', box);
+    var pick = $('label', 'cr-btn sm cr-pick', row, m.file ? 'REPLACE SONG' : 'CHOOSE SONG'), fi = $('input', '', pick); fi.type = 'file'; fi.accept = 'audio/*,.mp3,.m4a,.ogg,.wav'; fi.style.display = 'none';
+    var pv = $('button', 'cr-btn sm', row, 'PLAY'), clr = $('button', 'cr-btn sm', row, 'CLEAR');
+    pv.disabled = !m.file; clr.disabled = !m.file && !m.silent;
+    pv.onclick = function () { A.preview({ file: m.file, volume: m.volume, loop: m.loop, fade: 0.4, start: m.start }); };
+    clr.onclick = function () { mu[key] = { file: '' }; changed(); render(); };
+    fi.onchange = function () {
+      var f = fi.files && fi.files[0]; if (!f) return;
+      if (f.size > 12 * 1048576 && !confirm('That file is ' + Math.round(f.size / 1048576) + ' MB. Large files make the site slow to load. Use it anyway?')) return;
+      var ext = (/\.([a-z0-9]{2,4})$/i.exec(f.name) || [0, 'mp3'])[1].toLowerCase();
+      var base = f.name.replace(/\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || key.replace(/\./g, '-');
+      var path = 'assets/audio/' + base + '.' + ext;
+      C.blobs[path] = URL.createObjectURL(f); S.files[path] = f;
+      idb('readwrite', function (st) { return st.put(f, path); }).then(function () {
+        m.file = path; m.silent = false; if (!m.title) m.title = base; changed(); render();
+      }, function () { m.file = path; changed(); render(); });
+    };
+    var g = $('div', 'cr-grid', box);
+    var vw = $('label', 'cr-f', g); $('span', '', vw, 'volume ' + Math.round((m.volume == null ? 1 : m.volume) * 100) + '%');
+    var vi = $('input', '', vw); vi.type = 'range'; vi.min = 0; vi.max = 100; vi.value = Math.round((m.volume == null ? 1 : m.volume) * 100);
+    vi.oninput = function () { m.volume = vi.value / 100; vw.firstChild.textContent = 'volume ' + vi.value + '%'; changed(); if (A._preview) A.preview({ file: m.file, volume: m.volume, loop: m.loop, fade: 0.2, start: m.start }); };
+    sel(g, 'fade in (seconds)', [['0.5', '0.5'], ['1.5', '1.5'], ['3', '3'], ['5', '5']], String(m.fade == null ? 1.5 : m.fade), function (v) { m.fade = parseFloat(v); changed(); });
+    var lw = $('label', 'cr-f cr-chk', g), li = $('input', '', lw); li.type = 'checkbox'; li.checked = m.loop !== false; $('span', '', lw, 'repeat the song'); li.onchange = function () { m.loop = li.checked; changed(); };
+    var sw = $('label', 'cr-f cr-chk', g), si = $('input', '', sw); si.type = 'checkbox'; si.checked = !!m.silent && !m.file; $('span', '', sw, 'silence here (stop the music)');
+    si.onchange = function () { if (si.checked) { m.file = ''; m.silent = true; } else m.silent = false; changed(); render(); };
+  }
+
   /* ---------- publish ---------- */
   function repoGuess() {
     var saved = lsGet(KEYS.repo); if (saved) return saved;
@@ -269,7 +312,9 @@
     return { rev: rev, text: '/* Published edits made in the Creator panel. Rewritten automatically on PUBLISH. */\nwindow.DNY = window.DNY || {};\nDNY.contentRev = ' + rev + ';\nDNY.contentOverrides = ' + JSON.stringify(ov, null, 1) + ';\n' };
   }
   function usedPhotos() {
-    var u = {}; (S.work.memories || []).forEach(function (m) { imgs(m).forEach(function (p) { u[p] = 1; }); }); return Object.keys(u);
+    var u = {}; (S.work.memories || []).forEach(function (m) { imgs(m).forEach(function (p) { u[p] = 1; }); });
+    var mu = S.work.music || {}; Object.keys(mu).forEach(function (k) { if (mu[k] && mu[k].file) u[mu[k].file] = 1; });   // songs go up with the photos
+    return Object.keys(u);
   }
   function gh(tok, repo, path, opt) {
     opt = opt || {};
