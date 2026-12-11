@@ -1,6 +1,6 @@
 /* Published edits made in the Creator panel. Rewritten automatically on PUBLISH. */
 window.DNY = window.DNY || {};
-DNY.contentRev = 4;
+DNY.contentRev = 5;
 DNY.contentOverrides = {
  "birthday": {
   "invitation": [
@@ -36,6 +36,9 @@ DNY.contentOverrides = {
   ],
   "sharedMemories": [
    "#nomemories cause someones daughter doesnt come out to meet 👀"
+  ],
+  "references": [
+   "he liked my noteeee"
   ]
  },
  "memories": [
