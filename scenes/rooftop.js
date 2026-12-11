@@ -128,7 +128,7 @@
   function discoveredMemories() {
     var ids = (Save.state.memories || []).slice();
     ((DNY.data && DNY.data.memories) || []).forEach(function (m) { if (m.scene === 'rooftop' && ids.indexOf(m.id) < 0) ids.push(m.id); });
-    return ids.slice(0, 5);
+    return ids;
   }
 
   /* ---------- drawing helpers ---------- */
