@@ -64,7 +64,7 @@ DNY.data.birthday = {
     { id: 'p1', type: 'photo', memory: 'present-photo' },
     { id: 'p2', type: 'joke',  joke: 'presentJoke' },
     { id: 'p3', type: 'note',
-      text: '[EDIT: a short personal note goes here  —  data/birthday.js > presents > p3 > text]' }
+      text: 'he liked my noteeee omgggggggg' }
   ],
 
   // ---- sushi mini-game --------------------------------------------
