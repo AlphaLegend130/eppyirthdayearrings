@@ -1,6 +1,6 @@
 /* Published edits made in the Creator panel. Rewritten automatically on PUBLISH. */
 window.DNY = window.DNY || {};
-DNY.contentRev = 6;
+DNY.contentRev = 7;
 DNY.contentOverrides = {
  "birthday": {
   "invitation": [
@@ -103,6 +103,72 @@ DNY.contentOverrides = {
    "file": "assets/audio/justin-bieber-stuck-with-u.mp3",
    "silent": false,
    "title": "justin-bieber-stuck-with-u"
+  },
+  "street": {
+   "file": "assets/audio/talking-body.mp3",
+   "silent": false,
+   "title": "talking-body"
+  },
+  "florist": {
+   "file": "assets/audio/deja-vu.mp3",
+   "silent": false,
+   "title": "deja-vu"
+  },
+  "sushi": {
+   "file": "assets/audio/shinunoga-e-wa-nunewmp3-160k-195228652.mp3",
+   "silent": false,
+   "title": "shinunoga-e-wa-nunewmp3-160k-195228652"
+  },
+  "christmas": {
+   "file": "assets/audio/bobby-helms-jingle-bell-rock.mp3",
+   "silent": false,
+   "title": "bobby-helms-jingle-bell-rock"
+  },
+  "finale": {
+   "file": "assets/audio/yo-yo-honey-singh-love-dose.mp3",
+   "silent": false,
+   "title": "yo-yo-honey-singh-love-dose"
+  },
+  "opening.back": {
+   "file": "assets/audio/justin-bieber-stuck-with-u.mp3",
+   "silent": false,
+   "title": "justin-bieber-stuck-with-u"
+  },
+  "event.news": {
+   "file": "assets/audio/talking-body.mp3",
+   "silent": false,
+   "title": "talking-body"
+  },
+  "event.phone": {
+   "file": "assets/audio/phone-linging-big-boy.mp3",
+   "silent": false,
+   "title": "phone-linging-big-boy"
+  },
+  "event.photobooth": {
+   "file": "assets/audio/deja-vu.mp3",
+   "silent": false,
+   "title": "deja-vu"
+  },
+  "finale.ring": {
+   "silent": true
+  },
+  "finale.call": {
+   "silent": true
+  },
+  "finale.cake": {
+   "file": "assets/audio/ariana-grande-hate-that-i-made-you-love-me-official-lyric-video.mp3",
+   "silent": false,
+   "title": "ariana-grande-hate-that-i-made-you-love-me-official-lyric-video"
+  },
+  "finale.ride": {
+   "file": "assets/audio/chaar-botal-vodka-pagalnew-com-se.mp3",
+   "silent": false,
+   "title": "chaar-botal-vodka-pagalnew-com-se"
+  },
+  "finale.card": {
+   "file": "assets/audio/chaar-botal-vodka-pagalnew-com-se.mp3",
+   "silent": false,
+   "title": "chaar-botal-vodka-pagalnew-com-se"
   }
  }
 };
