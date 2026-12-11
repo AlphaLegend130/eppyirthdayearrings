@@ -1,6 +1,6 @@
 /* Published edits made in the Creator panel. Rewritten automatically on PUBLISH. */
 window.DNY = window.DNY || {};
-DNY.contentRev = 1;
+DNY.contentRev = 2;
 DNY.contentOverrides = {
  "birthday": {
   "invitation": [
@@ -33,10 +33,12 @@ DNY.contentOverrides = {
    "reveal": "fade",
    "scene": "street",
    "images": [
+    "assets/photos/newspaper-mxj1bonp-0-p1eh.jpg",
     "assets/photos/newspaper-mxiz4lg90.jpg",
     "assets/photos/newspaper.jpg"
    ],
-   "layout": "single"
+   "layout": "single",
+   "image": "assets/photos/newspaper-mxj1bonp-0-p1eh.jpg"
   },
   {
    "id": "sushi-memory",
@@ -45,11 +47,14 @@ DNY.contentOverrides = {
    "reveal": "polaroid",
    "scene": "sushi",
    "images": [
+    "assets/photos/sushi-memory-mxj1bvu5-1-xw6d.jpg",
+    "assets/photos/sushi-memory-mxj1bvu5-0-xw6d.jpg",
     "assets/photos/sushi-memory-mxiz09re0.jpg",
     "assets/photos/sushi-memory-mxiz2eye0.jpg",
     "assets/photos/sushi.jpg"
    ],
-   "layout": "collage"
+   "layout": "polaroids",
+   "image": "assets/photos/sushi-memory-mxj1bvu5-1-xw6d.jpg"
   },
   {
    "id": "present-photo",
@@ -58,12 +63,17 @@ DNY.contentOverrides = {
    "reveal": "polaroid",
    "scene": "christmas",
    "images": [
+    "assets/photos/present-photo-mxj1csvx-1-k601.jpg",
+    "assets/photos/present-photo-mxj1csvx-3-k601.jpg",
+    "assets/photos/present-photo-mxj1csvx-2-k601.jpg",
+    "assets/photos/present-photo-mxj1csvx-0-k601.jpg",
     "assets/photos/present-photo-mxiz4swr1.jpg",
     "assets/photos/present-photo-mxiz4sxk0.jpg",
     "assets/photos/present-photo-mxiz5mhw0.jpg",
     "assets/photos/present-photo.jpg"
    ],
-   "layout": "photostrip"
+   "layout": "photostrip",
+   "image": "assets/photos/present-photo-mxj1csvx-1-k601.jpg"
   }
  ]
 };
