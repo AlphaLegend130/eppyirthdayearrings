@@ -1,6 +1,6 @@
 /* Published edits made in the Creator panel. Rewritten automatically on PUBLISH. */
 window.DNY = window.DNY || {};
-DNY.contentRev = 2;
+DNY.contentRev = 3;
 DNY.contentOverrides = {
  "birthday": {
   "invitation": [
@@ -53,7 +53,7 @@ DNY.contentOverrides = {
     "assets/photos/sushi-memory-mxiz2eye0.jpg",
     "assets/photos/sushi.jpg"
    ],
-   "layout": "polaroids",
+   "layout": "photostrip",
    "image": "assets/photos/sushi-memory-mxj1bvu5-1-xw6d.jpg"
   },
   {
