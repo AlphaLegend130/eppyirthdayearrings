@@ -1,6 +1,6 @@
 /* Published edits made in the Creator panel. Rewritten automatically on PUBLISH. */
 window.DNY = window.DNY || {};
-DNY.contentRev = 3;
+DNY.contentRev = 4;
 DNY.contentOverrides = {
  "birthday": {
   "invitation": [
@@ -24,6 +24,19 @@ DNY.contentOverrides = {
   },
   "sushiThird": "Hallelujah sushi ",
   "letter": "HAPPIEST 18TH BIRTHDAY KRITHIKAAAA!! 🥳❤️ I genuinely don't think you realise how much your friendship means to me. It's crazy how we started off as besties back in 4th grade, completely lost touch, and then somehow ended up in Nishi's tuition together and became bestest friends all over again. Honestly, Nishi's would've been so much more boring without all our constant chit chats, random conversations, bullying each other for absolutely no reason, and laughing at the most stupid things ever. These are the little moments that I genuinely miss the most, and I'm so glad I got to experience them with you. Even though Nishi's ended, it makes me so happy that we've only gotten closer since then. No matter where life takes us or what new chapters we start, I really hope our friendship stays just as strong and that we stay in each other's lives for a long, long time. Tysmsmsmsm for watching all the reels I send, always replying to me, being there for me, and sticking with me through all my highs and lows, ilysmmsmsms! I hope 18 brings you so many amazing memories, opportunities, happiness, and everything you've been wishing for. You deserve all the good things life has to offer. Thank you for making life so fun, for putting up with my nonsense, and for being someone I can always have the most random conversations with. I'll always look back at those days and smile because of all the memories we've made. You're officially an adult now, though I already know we are still going to be acting like complete idiots together. Also, now that you're 18, I really hope your absolute trash taste in guys finally improves, or honestly just start going for girls at this point because I'm all for it. I'm so glad we found our way back to being besties, and I can't wait for all the random memories, endless reels, and chaos we still have ahead of us. Have the bestest day everrrr, you seriously deserve it. Love youuuu idiottt! 🫶🏻❤️"
+ },
+ "jokes": {
+  "phoneBooth": "wrong number ma what your doing tsk tsk ",
+  "diner": "ay go take photo and post offf",
+  "receiptMessage": "percryo jackosono-chan",
+  "presentJoke": "santa claus is coming \n\nthats what she said ",
+  "fortune": "you will meet one boy with glasses and a very good sense of humor its important you never leave him ",
+  "insideJokes": [
+   "friend rice "
+  ],
+  "sharedMemories": [
+   "#nomemories cause someones daughter doesnt come out to meet 👀"
+  ]
  },
  "memories": [
   {
